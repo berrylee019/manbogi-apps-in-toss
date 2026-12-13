@@ -1,8 +1,8 @@
-# 동네산책 만보기 (neighborhood-walk)
+# 동네산책 만보기 (manbogi)
 
 앱인토스 비게임 **생활 > 편의 > 도구** 산책 기록 앱이에요. 휴대폰 걸음 센서 없이, 앱 안에서 산책 시간·걸음수를 기록하고 거리·칼로리를 추정하는 무료 도구예요.
 
-- `appName`: `neighborhood-walk` (콘솔 등록 전 임시 값 — `apps-in-toss.config.ts`에서 한 줄만 바꾸면 돼요)
+- `appName`: `manbogi` (앱인토스 콘솔 등록 값 — `apps-in-toss.config.ts`에서 글자 하나까지 같아야 해요)
 - 표시 이름: `동네산책 만보기`
 - 프레임워크: React 19 + TypeScript + Vite 6 + `@apps-in-toss/web-framework ^3.13.0`
 - 인앱결제 없음 · 모든 데이터는 기기 `localStorage`에만 저장
@@ -58,7 +58,7 @@ npm install
 npm run dev        # 브라우저 개발 모드 (앱인토스 SDK 모킹)
 npm test           # vitest 73개 (도메인 계산 + 화면 흐름)
 npm run typecheck  # tsc --noEmit
-npm run build      # vite build && ait build → neighborhood-walk.ait
+npm run build      # vite build && ait build → manbogi.ait
 npm run deploy     # ait deploy (콘솔 배포)
 ```
 
