@@ -1,0 +1,19 @@
+# 의존성 · 빌드 산출물
+node_modules/
+dist/
+
+# 환경변수 (광고 그룹 ID)
+.env
+.env.*
+!.env.example
+
+# 앱인토스 산출물
+*.ait
+
+# 로컬 점검 스크립트 · 임시 파일
+tmp/
+
+# 로그 · 편집기 · OS
+*.log
+.DS_Store
+coverage/

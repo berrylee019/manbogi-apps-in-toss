@@ -1,0 +1,73 @@
+/**
+ * 앱인토스 인앱 광고 설정 (광고 그룹 ID를 관리하는 단일 지점)
+ *
+ * 지금은 심사·동작 확인용 **테스트 광고 ID**를 쓰고 있어요.
+ *   배너   ait-ad-test-banner-id
+ *   전면형 ait-ad-test-interstitial-id
+ *
+ * 실제 ID로 바꿀 때는 아래 둘 중 하나만 하면 돼요.
+ *   1) `.env.local`에 VITE_TOSS_BANNER_AD_GROUP_ID / VITE_TOSS_INTERSTITIAL_AD_GROUP_ID를 넣고 다시 빌드
+ *   2) 아래 TEST_AD_GROUP_IDS의 문자열을 콘솔에서 발급받은 ID로 교체
+ *
+ * 테스트 ID는 토스 앱 안에서만 광고가 붙고, 배포(심사)용 번들에는 실제 ID를 넣어야 해요.
+ */
+
+type AdEnv = Record<string, string | undefined>;
+
+function readEnv(): AdEnv {
+  try {
+    return (import.meta as ImportMeta & { env?: AdEnv }).env ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function readValue(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
+}
+
+/** 앱인토스가 제공하는 테스트 광고 그룹 ID */
+export const TEST_AD_GROUP_IDS = {
+  banner: "ait-ad-test-banner-id",
+  interstitial: "ait-ad-test-interstitial-id",
+} as const;
+
+const env = readEnv();
+
+export const AD_GROUP_IDS = {
+  banner: readValue(env.VITE_TOSS_BANNER_AD_GROUP_ID) ?? TEST_AD_GROUP_IDS.banner,
+  interstitial: readValue(env.VITE_TOSS_INTERSTITIAL_AD_GROUP_ID) ?? TEST_AD_GROUP_IDS.interstitial,
+} as const;
+
+/** 지금 테스트 ID로 동작 중인지 (설정 화면 안내 문구에 써요) */
+export function isTestAdGroupId(id: string): boolean {
+  return id === TEST_AD_GROUP_IDS.banner || id === TEST_AD_GROUP_IDS.interstitial;
+}
+
+/** 전면 광고를 다시 노출하기까지의 최소 간격 — 같은 사람에게 너무 자주 보여 주지 않도록 3분 */
+export const INTERSTITIAL_COOLDOWN_MS = 3 * 60 * 1000;
+
+/** 배너를 붙인 뒤 이 시간 동안 아무 이벤트도 오지 않으면 빈 영역을 숨겨요. */
+export const BANNER_RENDER_TIMEOUT_MS = 10 * 1000;
+
+/** 광고 재고 부족 (일시적) */
+export const AD_ERROR_NO_FILL = 1003;
+
+/** 광고가 제한된 지면 (운영 정책상 송출 불가 → 광고 영역을 숨기고 다시 시도하지 않아요) */
+export const AD_ERROR_LIMITED_PLACEMENT = 1005;
+
+/** 배너 컨테이너 표준 높이 (앱인토스 가이드: 고정형 102px) */
+export const BANNER_SLOT_HEIGHT = 102;
+
+/** SDK가 던진 에러에서 앱인토스 광고 에러 코드만 뽑아요. 없으면 undefined */
+export function readAdErrorCode(error: unknown): number | undefined {
+  if (error && typeof error === "object" && "code" in error) {
+    const code = (error as { code?: unknown }).code;
+    if (typeof code === "number") return code;
+  }
+  return undefined;
+}
+
+/** 전면 광고 사전 안내 문구 (심사 필수) */
+export const INTERSTITIAL_NOTICE = "저장하면 짧은 광고가 표시될 수 있어요.";
+export const INTERSTITIAL_BADGE = "광고 안내";
