@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { NumberSheet } from "../components/NumberSheet";
 import { ConfirmDialog } from "../components/Sheet";
-import { AD_GROUP_IDS, BANNER_SLOT_HEIGHT, INTERSTITIAL_COOLDOWN_MS, isTestAdGroupId } from "../ads/adConfig";
+import { AD_GROUP_IDS, BANNER_SLOT_HEIGHT, INTERSTITIAL_COOLDOWN_MS, isLiveAdGroupId } from "../ads/adConfig";
 import {
   APP_DISPLAY_NAME,
   MAX_GOAL_STEPS,
@@ -30,7 +30,7 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
   const [sheet, setSheet] = useState<SheetKind>(null);
   const [resetOpen, setResetOpen] = useState(false);
   const cooldownMinutes = Math.round(INTERSTITIAL_COOLDOWN_MS / 60_000);
-  const testAds = isTestAdGroupId(AD_GROUP_IDS.banner) || isTestAdGroupId(AD_GROUP_IDS.interstitial);
+  const liveAdIds = isLiveAdGroupId(AD_GROUP_IDS.banner) && isLiveAdGroupId(AD_GROUP_IDS.interstitial);
 
   const saveGoal = (value: number) => {
     update((prev) => ({ ...prev, goalSteps: value }));
@@ -116,7 +116,9 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
           <li>광고가 표시되지 않아도 산책 기록과 배지는 그대로 저장돼요.</li>
           <li>배너 높이는 {BANNER_SLOT_HEIGHT}px 슬롯을 써요.</li>
         </ul>
-        {testAds && <p className="setting-footnote">지금은 앱인토스 테스트 광고 ID로 동작하고 있어요.</p>}
+        {!liveAdIds && (
+          <p className="setting-footnote">광고 그룹 ID 설정을 확인해 주세요. 지금 값으로는 광고가 표시되지 않을 수 있어요.</p>
+        )}
       </section>
 
       <section className="card info-card" aria-label="데이터 저장 안내">

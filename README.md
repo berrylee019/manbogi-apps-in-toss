@@ -33,13 +33,16 @@
 
 ## 광고 설정
 
-광고 그룹 ID는 `src/ads/adConfig.ts` 한 곳에서 관리해요. 지금은 테스트 ID로 동작해요.
+광고 그룹 ID는 `src/ads/adConfig.ts` 한 곳에서 관리해요. 앱인토스 콘솔에서 발급받은 라이브 ID를 기본값으로 넣어 두었어요.
 
 ```ts
-TEST_AD_GROUP_IDS = { banner: "ait-ad-test-banner-id", interstitial: "ait-ad-test-interstitial-id" }
+LIVE_AD_GROUP_IDS = {
+  banner: "ait.v2.live.784a17d858644b3b",
+  interstitial: "ait.v2.live.58e82f5e11b94bc3",
+}
 ```
 
-실제 ID로 바꿀 때는 `.env.local`에 아래를 넣거나 `adConfig.ts`의 기본값을 교체한 뒤 다시 빌드하세요.
+광고 그룹을 새로 발급받으면 `.env.local`에 아래를 넣거나 `adConfig.ts`의 기본값을 교체한 뒤 다시 빌드하세요(환경변수가 비어 있으면 위 라이브 ID를 써요).
 
 ```
 VITE_TOSS_BANNER_AD_GROUP_ID=ait.v2.live....
@@ -49,14 +52,14 @@ VITE_TOSS_INTERSTITIAL_AD_GROUP_ID=ait.v2.live....
 - 배너: 탭 바 바로 위 고정 슬롯(102px). 미지원·재고 없음(1003)·제한 지면(1005)·초기화 실패·10초 타임아웃이면 영역을 숨겨 빈 박스가 남지 않아요. 광고가 보이는지에 따라 본문 하단 여백도 자동으로 조정돼요.
 - 전면: **`산책 완료하고 저장하기` 버튼에서만** 시도하며, 버튼 바로 위 문구(`[광고 안내] 저장하면 짧은 광고가 표시될 수 있어요.`)와 버튼 안 배지(`광고 안내`)를 항상 함께 보여 줘요. 3분 쿨다운, `1005`는 세션 동안 재시도 안 함, `1003`은 쿨다운 후 재시도. 광고가 실패해도 기록 저장은 그대로 진행돼요.
 
-> 테스트 광고 ID가 들어 있는 번들은 심사에 올리면 반려돼요. 출시 전에 실제 ID로 바꿔 다시 빌드하세요.
+> 심사용 번들에는 라이브 광고 그룹 ID가 들어가야 해요. 라이브 형식(`ait.v2.live.…`)이 아닌 ID로 빌드하면 설정 화면에 확인 문구가 나와요.
 
 ## 명령
 
 ```bash
 npm install
 npm run dev        # 브라우저 개발 모드 (앱인토스 SDK 모킹)
-npm test           # vitest 73개 (도메인 계산 + 화면 흐름)
+npm test           # vitest 74개 (도메인 계산 + 화면 흐름)
 npm run typecheck  # tsc --noEmit
 npm run build      # vite build && ait build → manbogi.ait
 npm run deploy     # ait deploy (콘솔 배포)

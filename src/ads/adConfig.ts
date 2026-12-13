@@ -1,15 +1,15 @@
 /**
  * 앱인토스 인앱 광고 설정 (광고 그룹 ID를 관리하는 단일 지점)
  *
- * 지금은 심사·동작 확인용 **테스트 광고 ID**를 쓰고 있어요.
- *   배너   ait-ad-test-banner-id
- *   전면형 ait-ad-test-interstitial-id
+ * 앱인토스 콘솔(광고)에서 발급받은 **라이브 광고 그룹 ID**를 기본값으로 써요.
+ *   배너   ait.v2.live.784a17d858644b3b
+ *   전면형 ait.v2.live.58e82f5e11b94bc3
  *
- * 실제 ID로 바꿀 때는 아래 둘 중 하나만 하면 돼요.
+ * 광고 그룹을 새로 발급받아 바꿀 때는 둘 중 하나만 하면 돼요.
  *   1) `.env.local`에 VITE_TOSS_BANNER_AD_GROUP_ID / VITE_TOSS_INTERSTITIAL_AD_GROUP_ID를 넣고 다시 빌드
- *   2) 아래 TEST_AD_GROUP_IDS의 문자열을 콘솔에서 발급받은 ID로 교체
+ *   2) 아래 LIVE_AD_GROUP_IDS의 문자열을 콘솔에서 발급받은 ID로 교체
  *
- * 테스트 ID는 토스 앱 안에서만 광고가 붙고, 배포(심사)용 번들에는 실제 ID를 넣어야 해요.
+ * 두 환경변수는 비어 있으면 아래 기본값(라이브 ID)을 그대로 써요.
  */
 
 type AdEnv = Record<string, string | undefined>;
@@ -26,22 +26,27 @@ function readValue(value: unknown): string | undefined {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : undefined;
 }
 
-/** 앱인토스가 제공하는 테스트 광고 그룹 ID */
-export const TEST_AD_GROUP_IDS = {
-  banner: "ait-ad-test-banner-id",
-  interstitial: "ait-ad-test-interstitial-id",
+/** 앱인토스 콘솔에서 발급받은 라이브 광고 그룹 ID (기본값) */
+export const LIVE_AD_GROUP_IDS = {
+  banner: "ait.v2.live.784a17d858644b3b",
+  interstitial: "ait.v2.live.58e82f5e11b94bc3",
 } as const;
 
 const env = readEnv();
 
 export const AD_GROUP_IDS = {
-  banner: readValue(env.VITE_TOSS_BANNER_AD_GROUP_ID) ?? TEST_AD_GROUP_IDS.banner,
-  interstitial: readValue(env.VITE_TOSS_INTERSTITIAL_AD_GROUP_ID) ?? TEST_AD_GROUP_IDS.interstitial,
+  banner: readValue(env.VITE_TOSS_BANNER_AD_GROUP_ID) ?? LIVE_AD_GROUP_IDS.banner,
+  interstitial: readValue(env.VITE_TOSS_INTERSTITIAL_AD_GROUP_ID) ?? LIVE_AD_GROUP_IDS.interstitial,
 } as const;
 
-/** 지금 테스트 ID로 동작 중인지 (설정 화면 안내 문구에 써요) */
-export function isTestAdGroupId(id: string): boolean {
-  return id === TEST_AD_GROUP_IDS.banner || id === TEST_AD_GROUP_IDS.interstitial;
+const LIVE_AD_GROUP_PREFIX = "ait.v2.live.";
+
+/**
+ * 라이브 광고 그룹 ID 형식인지 확인해요.
+ * (환경변수로 다른 값이 들어왔을 때 설정 화면에서 한 번 알려 주는 데 써요)
+ */
+export function isLiveAdGroupId(id: string): boolean {
+  return id.startsWith(LIVE_AD_GROUP_PREFIX) && id.length > LIVE_AD_GROUP_PREFIX.length;
 }
 
 /** 전면 광고를 다시 노출하기까지의 최소 간격 — 같은 사람에게 너무 자주 보여 주지 않도록 3분 */
