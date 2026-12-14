@@ -7,7 +7,7 @@ import { STORAGE_KEY } from "../src/state/store";
 import { createInitialState } from "../src/domain/types";
 import type { AppState } from "../src/domain/types";
 import { INTERSTITIAL_NOTICE } from "../src/ads/adConfig";
-import { addDays, dateKey } from "../src/lib/date";
+import { addDays, dateKey, weekStartKey } from "../src/lib/date";
 import { makeWalk } from "./fixtures";
 
 const MINUTE = 60 * 1000;
@@ -224,27 +224,33 @@ describe("기록 탭", () => {
   it("이번 주·이번 달 합계와 기록 목록을 보여 줘요", async () => {
     const user = userEvent.setup();
     const today = dateKey(new Date());
+    const yesterday = addDays(today, -1);
     seed({
       walks: [
         makeWalk({ date: today, steps: 5000, course: "아침 산책" }),
-        makeWalk({ date: addDays(today, -1), steps: 3000 }),
+        makeWalk({ date: yesterday, steps: 3000 }),
       ],
     });
+    // 주 시작(월요일)·월 시작일에는 '어제'가 이번 주·이번 달 밖이 돼요. 기대값도 그에 맞춰 계산해요.
+    const weekStart = weekStartKey(today);
+    const weeklySteps = yesterday >= weekStart ? "8,000" : "5,000";
+    const monthlyWalks = yesterday.slice(0, 7) === today.slice(0, 7) ? 2 : 1;
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: "기록" }));
 
     expect(screen.getByRole("heading", { name: "산책 기록" })).toBeTruthy();
-    expect(screen.getByText(/8,000/, { selector: ".summary-amount" })).toBeTruthy();
+    expect(screen.getByText(new RegExp(weeklySteps), { selector: ".summary-amount" })).toBeTruthy();
     expect(screen.getByText("요일별 걸음수")).toBeTruthy();
     expect(screen.getByText("아침 산책")).toBeTruthy();
 
     const streakLabel = screen.getByText("연속 산책일");
     const streakCard = streakLabel.closest(".summary-card") as HTMLElement;
+    // 어제·오늘은 날짜가 이어지므로 주가 바뀌어도 연속 2일이에요.
     expect(within(streakCard).getByText(/2/)).toBeTruthy();
 
     await user.click(screen.getByRole("button", { name: "이번 달" }));
-    expect(screen.getByText(/이번 달 2번 걸었고/)).toBeTruthy();
+    expect(screen.getByText(new RegExp(`이번 달 ${monthlyWalks}번 걸었고`))).toBeTruthy();
     expect(screen.getByText("아침 산책")).toBeTruthy();
   });
 

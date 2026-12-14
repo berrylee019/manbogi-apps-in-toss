@@ -34,6 +34,16 @@ import {
   makeId,
   parseDigits,
 } from "../lib/format";
+import { scheduleReviewOnce, trackEvent } from "../analytics/tossGrowth";
+
+/** 걸음수 구간 — 지표에는 걸음수 원본 대신 구간만 남겨요. */
+function stepsBucket(steps: number): string {
+  if (steps < 1000) return "under_1k";
+  if (steps < 3000) return "1k_3k";
+  if (steps < 6000) return "3k_6k";
+  if (steps < 10000) return "6k_10k";
+  return "over_10k";
+}
 
 interface TodayProps {
   state: AppState;
@@ -148,6 +158,10 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
     });
     update((prev) => ({ ...prev, walks: [record, ...prev.walks], activeWalk: null }));
     notify(`🚶 ${formatMinutes(minutes)} 산책 저장했어요 · ${formatNumber(steps)}보`);
+    // 핵심 지표: 산책 한 건이 저장된 것만 남겨요. (걸음수 원본·코스 이름은 보내지 않아요)
+    trackEvent("walk_recorded", { steps_bucket: stepsBucket(steps), source: "timer" });
+    // 리뷰 요청은 전면 광고가 뜨는 이 순간을 피해 잠깐 뒤에, 세션에 한 번만 시도해요.
+    scheduleReviewOnce("walk_recorded");
     onWalkSaved();
   };
 
@@ -184,6 +198,9 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
     update((prev) => ({ ...prev, walks: [record, ...prev.walks] }));
     setManualOpen(false);
     notify(`✏️ ${formatNumber(record.steps)}보 산책을 기록했어요`);
+    // 직접 입력 저장도 같은 핵심 지표로 남겨요. (이 지점에는 전면 광고가 없어요)
+    trackEvent("walk_recorded", { steps_bucket: stepsBucket(record.steps), source: "manual" });
+    scheduleReviewOnce("walk_recorded");
   };
 
   const deleteWalk = (walk: WalkRecord) => {
