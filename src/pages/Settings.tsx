@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { NumberSheet } from "../components/NumberSheet";
 import { ConfirmDialog } from "../components/Sheet";
-import { AD_GROUP_IDS, BANNER_SLOT_HEIGHT, INTERSTITIAL_COOLDOWN_MS, isLiveAdGroupId } from "../ads/adConfig";
+import { HomeScreenShareCard } from "../components/HomeScreenShareCard";
+import { AD_GROUP_IDS, INTERSTITIAL_COOLDOWN_MS, isLiveAdGroupId } from "../ads/adConfig";
 import {
   APP_DISPLAY_NAME,
   MAX_GOAL_STEPS,
@@ -114,7 +115,7 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
           <li>탭 바 위에 배너 광고가 표시될 수 있어요.</li>
           <li>전면 광고는 산책을 저장할 때만, {cooldownMinutes}분에 한 번 표시될 수 있어요. 저장 전에 화면에 안내해 드려요.</li>
           <li>광고가 표시되지 않아도 산책 기록과 배지는 그대로 저장돼요.</li>
-          <li>배너 높이는 {BANNER_SLOT_HEIGHT}px 슬롯을 써요.</li>
+          <li>배너 광고가 보일 때는 기록이 가리지 않도록 화면 아래에 여백을 비워 둬요.</li>
         </ul>
         {!liveAdIds && (
           <p className="setting-footnote">광고 그룹 ID 설정을 확인해 주세요. 지금 값으로는 광고가 표시되지 않을 수 있어요.</p>
@@ -158,6 +159,9 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
           이 앱은 무료 도구예요. 결제·포인트·쿠폰 같은 리워드 기능은 없고, 산책 기록과 성취 배지만 제공해요.
         </p>
       </section>
+
+      {/* 홈 화면 추가·공유 안내: 설정 화면 맨 아래에 두는 카드예요. (자동 팝업 아님) */}
+      <HomeScreenShareCard />
 
       <NumberSheet
         open={sheet === "goal"}
