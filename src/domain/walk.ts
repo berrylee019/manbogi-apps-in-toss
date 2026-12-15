@@ -2,7 +2,7 @@
 
 import type { ActiveWalk, WalkRecord } from "./types";
 
-/** 실시간 타이머가 쓰는 평균 보행 속도 (분당 걸음수) */
+/** 실시간 타이머가 쓰는 평균 보행 속도 (분당 걸음수) — 직접 기록의 시간 계산에만 써요 */
 export const STEPS_PER_MINUTE = 110;
 
 /** 직접 기록에서 받는 최대 걸음수 */
@@ -23,11 +23,23 @@ export function elapsedMsOf(walk: ActiveWalk, now: number): number {
   return Math.max(0, walk.accumulatedMs + running);
 }
 
-/** 경과 시간으로 추정한 걸음수 — 평균 110보/분 + 직접 보정 */
+/**
+ * 경과 시간으로 추정한 걸음수 — 평균 110보/분 + 직접 보정
+ *
+ * 이제 실시간 산책은 동작 센서로 세므로 여기서는 쓰지 않아요.
+ * 예전에 저장된 진행 중 산책(센서 값이 없던 데이터)을 이어받을 때만 써요.
+ */
 export function estimateSteps(elapsedMs: number, extraSteps = 0): number {
   if (!Number.isFinite(elapsedMs) || elapsedMs <= 0) return 0;
   const base = (elapsedMs / 60_000) * STEPS_PER_MINUTE;
   return Math.max(0, Math.round(base + (Number.isFinite(extraSteps) ? extraSteps : 0)));
+}
+
+/** 진행 중인 산책의 지금까지 걸음수 = 센서 누적 + 직접 보정 (0 아래로는 내려가지 않아요) */
+export function totalSteps(sensorSteps: number, extraSteps = 0): number {
+  const sensor = Number.isFinite(sensorSteps) ? Math.max(0, Math.round(sensorSteps)) : 0;
+  const extra = Number.isFinite(extraSteps) ? Math.round(extraSteps) : 0;
+  return Math.max(0, sensor + extra);
 }
 
 /** 걸음수 → 거리(m). 보폭(cm)을 곱해요 */

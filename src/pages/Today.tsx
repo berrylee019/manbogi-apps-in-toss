@@ -13,10 +13,10 @@ import {
   distanceMeters,
   elapsedMsOf,
   estimateCalories,
-  estimateSteps,
   formatClock,
   minutesFromSteps,
   minutesOf,
+  totalSteps,
 } from "../domain/walk";
 import {
   MAX_GOAL_STEPS,
@@ -35,6 +35,7 @@ import {
   parseDigits,
 } from "../lib/format";
 import { scheduleReviewOnce, trackEvent } from "../analytics/tossGrowth";
+import type { StepSensorApi } from "../lib/motionSensor";
 
 /** 걸음수 구간 — 지표에는 걸음수 원본 대신 구간만 남겨요. */
 function stepsBucket(steps: number): string {
@@ -52,10 +53,12 @@ interface TodayProps {
   notify: (message: string, undo?: () => void) => void;
   /** 산책을 저장했을 때 (App이 전면 광고를 시도해요) */
   onWalkSaved: () => void;
+  /** 동작 센서 연결 상태 (걸음 세기·iOS 허용 창) */
+  motion: StepSensorApi;
 }
 
 /** 오늘 산책 탭 — 목표 도넛, 실시간 타이머, 직접 기록 */
-export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
+export function Today({ state, now, update, notify, onWalkSaved, motion }: TodayProps) {
   const todayKey = dateKey(now);
   const todayWalks = useMemo(() => walksOn(state.walks, todayKey), [state.walks, todayKey]);
   const totals = useMemo(() => totalsOn(state.walks, todayKey), [state.walks, todayKey]);
@@ -76,7 +79,9 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
   const active = state.activeWalk;
   const nowMs = now.getTime();
   const elapsed = active ? elapsedMsOf(active, nowMs) : 0;
-  const liveSteps = active ? estimateSteps(elapsed, active.extraSteps) : 0;
+  const sensorBlocked = motion.permission === "denied" || motion.permission === "unsupported";
+  // 걸음수는 시간이 아니라 휴대폰 동작 센서로 센 값 + 직접 보정이에요.
+  const liveSteps = active ? totalSteps(active.sensorSteps, active.extraSteps) : 0;
   const liveDistance = distanceMeters(liveSteps, state.strideCm);
   // 실시간 칼로리는 초 단위 경과를 그대로 써서, 시작 직후 0kcal로 보이게 해요.
   const liveCalories = active
@@ -107,13 +112,28 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
         segmentStartedAt: startedAt,
         accumulatedMs: 0,
         running: true,
+        sensorSteps: 0,
         extraSteps: 0,
         course: "",
       },
     }));
+    // 아이폰은 버튼을 누른 이 자리(사용자 조작)에서만 동작 센서 허용 창을 띄울 수 있어요.
+    void askForMotionSensor();
+  };
+
+  /** 동작 센서 허용을 요청하고, 안 될 때는 화면에서 쓸 수 있는 방법을 안내해요 */
+  const askForMotionSensor = async () => {
+    const result = await motion.requestPermission();
+    if (result === "denied") {
+      notify("동작 센서 허용이 없어 걸음수를 자동으로 세지 못해요. 걸음수 직접 보정으로 실제 걸음수를 넣어 주세요");
+    } else if (result === "unsupported") {
+      notify("이 기기에서는 동작 센서를 쓸 수 없어요. 시간은 재고 걸음수는 직접 보정으로 넣어 주세요");
+    }
   };
 
   const pauseWalk = () => {
+    // 멈추기 전에 센 걸음을 마지막으로 반영해요.
+    motion.flushSteps();
     update((prev) => {
       if (!prev.activeWalk) return prev;
       const paused = elapsedMsOf(prev.activeWalk, Date.now());
@@ -143,7 +163,9 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
       notify("10초가 지나야 저장할 수 있어요. 그만두려면 아래 산책 취소를 눌러 주세요");
       return;
     }
-    const steps = estimateSteps(total, active.extraSteps);
+    // 아직 반영되지 않은 걸음을 더한 뒤 저장해요.
+    const pending = motion.flushSteps();
+    const steps = totalSteps(active.sensorSteps + pending, active.extraSteps);
     const minutes = minutesOf(total);
     const record = createWalkRecord({
       id: makeId("walk"),
@@ -173,7 +195,8 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
 
   const correctSteps = (actual: number) => {
     if (!active) return;
-    const base = estimateSteps(elapsedMsOf(active, Date.now()), 0);
+    const pending = motion.flushSteps();
+    const base = totalSteps(active.sensorSteps + pending, 0);
     update((prev) =>
       prev.activeWalk ? { ...prev, activeWalk: { ...prev.activeWalk, extraSteps: actual - base } } : prev,
     );
@@ -283,11 +306,20 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
           <>
             <div className="walk-head">
               <h2 className="walk-title">실시간 산책</h2>
-              <span className="walk-hint">평균 110보/분으로 계산</span>
+              <span className="walk-hint">휴대폰 센서로 걸음 세기</span>
             </div>
             <p className="walk-desc">
-              산책을 시작하면 걸은 시간만큼 걸음수·거리·칼로리를 바로 보여 드려요. 다 걷고 나면 저장해 주세요.
+              산책을 시작하고 <b>화면을 켜 둔 채로</b> 걸으면, 휴대폰의 가속도 센서가 걸음을 세어 드려요.
+              거리·칼로리도 바로 보여 드리고, 다 걷고 나면 저장해 주세요.
             </p>
+            <ul className="walk-tips">
+              <li>
+                걸음은 <b>화면을 켜 둔 동안에만</b> 세어져요. 앱을 닫거나 화면이 꺼지면 걸음도 멈춰요.
+              </li>
+              <li>
+                <b>아이폰</b>은 처음 시작할 때 <b>동작 센서 허용 창</b>이 한 번 뜰 수 있어요. ‘허용’을 눌러 주세요.
+              </li>
+            </ul>
             <button type="button" className="btn btn-primary btn-block btn-lg" onClick={startWalk}>
               <span aria-hidden="true">🚶</span> 산책 시작
             </button>
@@ -297,7 +329,7 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
             <div className="walk-head">
               <span className={`live-dot ${active.running ? "is-on" : ""}`} aria-hidden="true" />
               <h2 className="walk-title">{active.running ? "산책 중" : "잠시 멈춤"}</h2>
-              <span className="walk-hint">{active.running ? "걷는 시간을 재고 있어요" : "다시 걷기를 눌러 이어서"}</span>
+              <span className="walk-hint">{active.running ? "걸음을 세고 있어요" : "다시 걷기를 눌러 이어서"}</span>
             </div>
 
             <div className="timer-live">
@@ -331,6 +363,25 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
               )}
             </div>
 
+            {sensorBlocked ? (
+              <p className="timer-warn">
+                {motion.permission === "denied"
+                  ? "동작 센서 허용이 꺼져 있어 걸음수가 자동으로 세어지지 않아요. ‘걸음수 직접 보정’으로 실제 걸음수를 넣어 주세요."
+                  : "이 기기에서는 동작 센서를 쓸 수 없어요. 시간은 재고 있고, ‘걸음수 직접 보정’으로 실제 걸음수를 넣어 주세요."}
+              </p>
+            ) : motion.permission === "unknown" ? (
+              // 아이폰에서 아직 허용을 받지 않은 상태(앱을 다시 켰을 때 등)
+              <button type="button" className="btn btn-soft btn-block" onClick={() => void askForMotionSensor()}>
+                동작 센서 허용하고 걸음 세기
+              </button>
+            ) : (
+              <p className="walk-note">
+                {active.running
+                  ? "화면을 켜 둔 채로 걸어야 걸음이 세어져요. 잠깐 멈추려면 ‘일시정지’를 눌러 주세요."
+                  : "일시정지 중이라 걸음을 세지 않아요. 다시 걷기 시작하면 그때부터 이어서 세요."}
+              </p>
+            )}
+
             <label className="field-group compact">
               <span className="field-label">코스 메모 (선택)</span>
               <input
@@ -347,7 +398,14 @@ export function Today({ state, now, update, notify, onWalkSaved }: TodayProps) {
               <button type="button" className="btn btn-ghost" onClick={active.running ? pauseWalk : resumeWalk}>
                 {active.running ? "일시정지" : "계속 걷기"}
               </button>
-              <button type="button" className="btn btn-ghost" onClick={() => setCorrectOpen(true)}>
+              <button
+                type="button"
+                className="btn btn-ghost"
+                onClick={() => {
+                  motion.flushSteps();
+                  setCorrectOpen(true);
+                }}
+              >
                 걸음수 직접 보정
               </button>
             </div>
@@ -538,7 +596,7 @@ function ManualWalkSheet({ open, todayKey, strideCm, weightKg, onClose, onSave }
           <span className="amount-unit">분</span>
         </span>
         <span className="field-hint">
-          {steps > 0 ? `${formatNumber(steps)}보는 약 ${formatMinutes(minutes)}이에요` : "평균 110보/분으로 계산해요"}
+          {steps > 0 ? `${formatNumber(steps)}보는 약 ${formatMinutes(minutes)}이에요` : "걸음수를 넣으면 산책 시간을 함께 계산해요"}
         </span>
       </label>
 
@@ -616,7 +674,7 @@ interface StepCorrectSheetProps {
   onSave: (actual: number) => void;
 }
 
-/** 실시간 추정 걸음수를 실제 걸음수에 맞추는 시트 */
+/** 실시간으로 센 걸음수를 실제 걸음수에 맞추는 시트 */
 function StepCorrectSheet({ open, estimated, onClose, onSave }: StepCorrectSheetProps) {
   const [text, setText] = useState("");
 
@@ -631,7 +689,7 @@ function StepCorrectSheet({ open, estimated, onClose, onSave }: StepCorrectSheet
     <Sheet
       open={open}
       title="걸음수 직접 보정"
-      description="지금까지의 추정 걸음수를 실제 걸음수로 맞춰요."
+      description="지금까지 센 걸음수를 실제 걸음수로 맞춰요."
       onClose={onClose}
       footer={
         <button
@@ -657,7 +715,7 @@ function StepCorrectSheet({ open, estimated, onClose, onSave }: StepCorrectSheet
           <span className="amount-unit">보</span>
         </span>
         <span className="field-hint">
-          지금 추정치는 {formatNumber(estimated)}보예요. 보정한 뒤에도 시간이 지나면 다시 110보/분으로 늘어나요.
+          지금 센 걸음은 {formatNumber(estimated)}보예요. 맞춰 두면 그 뒤로 센 걸음이 그 위에 더해져요.
         </span>
       </label>
     </Sheet>

@@ -6,6 +6,7 @@ import {
   createInitialState,
 } from "../domain/types";
 import type { ActiveWalk, AppState, WalkRecord } from "../domain/types";
+import { estimateSteps } from "../domain/walk";
 
 /** 저장 키: 구조가 바뀌면 버전을 올려요 */
 export const STORAGE_KEY = "neighborhood-walk:state:v1";
@@ -30,14 +31,22 @@ function normalizeWalk(value: unknown): WalkRecord | null {
 
 function normalizeActiveWalk(value: unknown): ActiveWalk | null {
   if (!value || typeof value !== "object") return null;
-  const v = value as Partial<ActiveWalk>;
+  const v = value as Partial<ActiveWalk> & { sensorSteps?: number };
   if (typeof v.startedAt !== "number" || typeof v.segmentStartedAt !== "number") return null;
   const accumulatedMs = typeof v.accumulatedMs === "number" && v.accumulatedMs >= 0 ? v.accumulatedMs : 0;
+  const running = Boolean(v.running);
+  const sensorSteps =
+    typeof v.sensorSteps === "number" && Number.isFinite(v.sensorSteps) && v.sensorSteps >= 0
+      ? Math.round(v.sensorSteps)
+      : // 예전 저장 데이터(센서 값이 없던 산책)는 그때 보이던 시간 추정치를 그대로 이어받아요.
+        // 이제 그 값은 더 늘지 않고, 새로 센 걸음부터 다시 쌓여요.
+        estimateSteps(accumulatedMs + (running ? Math.max(0, Date.now() - v.segmentStartedAt) : 0));
   return {
     startedAt: v.startedAt,
     segmentStartedAt: v.segmentStartedAt,
     accumulatedMs,
-    running: Boolean(v.running),
+    running,
+    sensorSteps,
     extraSteps: typeof v.extraSteps === "number" && Number.isFinite(v.extraSteps) ? Math.round(v.extraSteps) : 0,
     course: typeof v.course === "string" ? v.course.slice(0, 40) : "",
   };

@@ -1,6 +1,6 @@
 # 동네산책 만보기 (manbogi)
 
-앱인토스 비게임 **생활 > 편의 > 도구** 산책 기록 앱이에요. 휴대폰 걸음 센서 없이, 앱 안에서 산책 시간·걸음수를 기록하고 거리·칼로리를 추정하는 무료 도구예요.
+앱인토스 비게임 **생활 > 편의 > 도구** 산책 기록 앱이에요. 앱을 켜 둔 채로 걸으면 휴대폰의 **가속도 센서(동작 센서)** 가 걸음을 세고, 그 기록으로 거리·칼로리를 계산하는 무료 도구예요.
 
 - `appName`: `manbogi` (앱인토스 콘솔 등록 값 — `apps-in-toss.config.ts`에서 글자 하나까지 같아야 해요)
 - 표시 이름: `동네산책 만보기`
@@ -21,12 +21,25 @@
 
 - 현금화, 포인트 출금, 기프티콘·쿠폰 교환, 토스 포인트 지급 같은 리워드 UI가 없어요.
 - 등급·배지는 **앱 안 기록 기반 성취 표시**이며, 현금·쿠폰 교환은 지원하지 않는다고 배지 화면에 적어 두었어요.
-- 걸음 센서·위치·카메라를 쓰지 않아요(`permissions: []`). 걸음수는 시간 기반 추정치이거나 직접 입력한 값이에요.
+- 걸음수는 **휴대폰의 가속도 센서(`DeviceMotionEvent`)** 로 세요. 위치·카메라·연락처는 쓰지 않아요(`permissions: []`).
+- 아이폰은 처음 `산책 시작`을 누를 때 동작 센서 허용 창이 한 번 뜨고, 허용하면 그다음부터는 다시 묻지 않아요.
 - 알림 신청 폼, 체험용 샘플 데이터, "준비 중" 화면이 없어요.
+
+## 걸음 세는 방법 (동작 센서)
+
+- `산책 시작`을 누르면 `devicemotion` 이벤트를 붙여 **가속도 센서로 실제 걸음**을 세요. 가만히 있으면 걸음수가 0으로 유지돼요.
+- 계산은 `src/domain/stepSensor.ts`의 `StepDetector`가 맡아요.
+  - 가속도 크기 `|a| = √(x²+y²+z²)` 에서 저역통과(low-pass, 0.5Hz) 필터로 중력 기저선을 따라가며 빼서 선형 가속도만 남겨요.
+  - 선형 가속도가 임계치(1.1 m/s²)를 위로 넘는 순간을 한 걸음으로 세고, 0.5 m/s² 아래로 내려와야 다음 걸음을 세요(히스테리시스).
+  - 두 걸음 사이 최소 간격 300ms로 손떨림·미세 진동을 걸러요.
+- 연결은 `src/lib/motionSensor.ts`의 `useStepSensor` 훅이 맡아요. 앱(`App.tsx`)에 붙어 있어서 **다른 탭을 보고 있어도** 걸음이 끊기지 않아요. 센 걸음은 400ms마다 묶어서 상태에 반영해요.
+- `일시정지` 중에는 센서 이벤트를 떼고 세지 않아요. `계속 걷기`를 누르면 그때부터 다시 세요.
+- iOS는 사용자 조작 안에서만 허용을 받을 수 있어서, `산책 시작` 클릭 핸들러에서 바로 `DeviceMotionEvent.requestPermission()`을 불러요. 거부·미지원이면 카드와 토스트로 안내하고, `걸음수 직접 보정`으로 실제 걸음수를 넣을 수 있어요.
+- 화면이 꺼지거나 앱이 백그라운드로 가면 브라우저가 센서 이벤트를 보내지 않아요. 그래서 앱 화면에 "화면을 켜 둔 채로 걸어야 걸음이 세어져요"라고 안내해요.
 
 ## 계산 방법
 
-- 걸음수(실시간) = 경과 시간 × 평균 110보/분 + 직접 보정값
+- 걸음수(실시간) = 동작 센서로 센 걸음수 + 직접 보정값
 - 거리 = 걸음수 × 보폭(cm) → 저장 시점 값으로 기록에 남겨요
 - 칼로리 = 걷기 강도(MET) × 3.5 × 체중(kg) ÷ 200 × 분 (분당 걸음수 100 미만 2.8 / 100~120 3.5 / 120 이상 4.3)
 - 바꾼 보폭·체중은 **새로 저장하는 기록부터** 적용돼요. 이미 저장된 기록은 그때의 값으로 남아 있어요.
@@ -59,7 +72,7 @@ VITE_TOSS_INTERSTITIAL_AD_GROUP_ID=ait.v2.live....
 ```bash
 npm install
 npm run dev        # 브라우저 개발 모드 (앱인토스 SDK 모킹)
-npm test           # vitest 74개 (도메인 계산 + 화면 흐름)
+npm test           # vitest 116개 (도메인 계산 + 센서 감지 + 화면 흐름)
 npm run typecheck  # tsc --noEmit
 npm run build      # vite build && ait build → manbogi.ait
 npm run deploy     # ait deploy (콘솔 배포)
@@ -69,16 +82,17 @@ npm run deploy     # ait deploy (콘솔 배포)
 
 ```
 src/
-  domain/     types(상태·설정), walk(걸음·거리·칼로리·타이머), stats(일/주/월/연속), achievements(등급·배지)
+  domain/     types(상태·설정), walk(걸음·거리·칼로리·타이머), stepSensor(가속도 걸음 감지), stats(일/주/월/연속), achievements(등급·배지)
+  lib/        motionSensor(동작 센서 연결·iOS 허용), date, format
   state/      localStorage 저장/복원 훅 (진행 중 산책도 함께 저장)
   ads/        adConfig, bannerSdk, interstitialGate, useFullScreenAd
   components/ AdBanner, Donut, NumberSheet, Sheet/ConfirmDialog, TabBar, Toast
   pages/      Today, History, Badges, Settings
-test/         walk · stats · achievements · ads · app.ui
+test/         walk · stepSensor · motion.ui · stats · achievements · ads · app.ui
 ```
 
 ## 데이터·개인정보
 
 - 산책 기록·설정·진행 중 타이머는 기기 브라우저 저장소(`neighborhood-walk:state:v1`)에만 저장되고 서버로 보내지 않아요. 앱을 지우면 함께 사라져요.
 - 진행 중인 산책은 앱을 잠시 닫았다 와도 이어서 볼 수 있어요. 3시간이 넘으면 화면에서 한 번 알려 드려요.
-- 권한을 요청하지 않아요(`permissions: []`).
+- 권한은 동작 센서 하나만 써요(`permissions: []`). 센서 값은 기기 안에서만 계산되고 서버로 보내지 않아요.

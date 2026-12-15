@@ -20,9 +20,17 @@ function stored(): AppState {
   return JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}") as AppState;
 }
 
-function runningWalk(ms: number, course = ""): NonNullable<AppState["activeWalk"]> {
+function runningWalk(ms: number, course = "", sensorSteps = 0): NonNullable<AppState["activeWalk"]> {
   const startedAt = Date.now() - ms;
-  return { startedAt, segmentStartedAt: startedAt, accumulatedMs: 0, running: true, extraSteps: 0, course };
+  return {
+    startedAt,
+    segmentStartedAt: startedAt,
+    accumulatedMs: 0,
+    running: true,
+    sensorSteps,
+    extraSteps: 0,
+    course,
+  };
 }
 
 beforeEach(() => {
@@ -39,6 +47,11 @@ describe("오늘 산책 탭", () => {
     expect(screen.getByText("목표 6,000보")).toBeTruthy();
     expect(screen.getByRole("button", { name: /산책 시작/ })).toBeTruthy();
     expect(screen.getByText("오늘 기록이 아직 없어요.")).toBeTruthy();
+    // 화면을 켜 둔 채로 걸어야 센서가 걸음을 센다는 안내와 아이폰 허용 안내가 보여요.
+    expect(screen.getAllByText(/화면을 켜 둔/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/동작 센서 허용 창/).length).toBeGreaterThan(0);
+    // 시간 추정 문구는 더 이상 쓰지 않아요.
+    expect(screen.queryByText(/110보\/분/)).toBeNull();
     // 산책 중이 아니면 광고 안내는 보이지 않아요.
     expect(screen.queryByText(/광고 안내/)).toBeNull();
   });
@@ -117,10 +130,14 @@ describe("오늘 산책 탭", () => {
 
     expect(screen.getByText("산책 중")).toBeTruthy();
     expect(screen.getByRole("timer").textContent).toMatch(/^00:0\d$/);
+    // 시간이 흘러도 걸음수는 센서가 센 만큼만 올라가요. (시작 직후 0보)
+    const timerStats = document.querySelector(".timer-stats") as HTMLElement;
+    expect(timerStats.textContent).toMatch(/걸음수\s*0/);
     const saveButton = screen.getByRole("button", { name: /산책 완료하고 저장하기/ });
     expect(within(saveButton).getByText("광고 안내")).toBeTruthy();
     expect(screen.getByText(`[광고 안내] ${INTERSTITIAL_NOTICE}`)).toBeTruthy();
     await waitFor(() => expect(stored().activeWalk?.running).toBe(true));
+    expect(stored().activeWalk?.sensorSteps).toBe(0);
   });
 
   it("10초가 지나기 전에 저장하면 기록하지 않고 안내해요", async () => {
@@ -136,13 +153,13 @@ describe("오늘 산책 탭", () => {
 
   it("실시간 산책 시간·걸음수·거리를 보여 주고 저장하면 기록이 남아요", async () => {
     const user = userEvent.setup();
-    seed({ activeWalk: runningWalk(10 * MINUTE, "동네 한 바퀴") });
+    seed({ activeWalk: runningWalk(10 * MINUTE, "동네 한 바퀴", 1120) });
     render(<App />);
 
     expect(screen.getByRole("timer").textContent).toMatch(/^10:0\d$/);
     const timerStats = document.querySelector(".timer-stats") as HTMLElement;
-    expect(timerStats.textContent).toMatch(/1,1\d\d/);
-    expect(timerStats.textContent).toMatch(/0\.7\d/);
+    expect(timerStats.textContent).toMatch(/1,120/);
+    expect(timerStats.textContent).toMatch(/0\.78/);
 
     await user.click(screen.getByRole("button", { name: /산책 완료하고 저장하기/ }));
     expect(screen.getByText(/산책 저장했어요/)).toBeTruthy();
@@ -153,8 +170,17 @@ describe("오늘 산책 탭", () => {
     expect(walk.source).toBe("timer");
     expect(walk.minutes).toBe(10);
     expect(walk.course).toBe("동네 한 바퀴");
-    expect(walk.steps).toBeGreaterThanOrEqual(1100);
-    expect(walk.steps).toBeLessThan(1130);
+    expect(walk.steps).toBe(1120);
+    expect(walk.distanceM).toBe(784);
+  });
+
+  it("가만히 있으면 시간이 지나도 걸음수가 0이에요", () => {
+    seed({ activeWalk: runningWalk(10 * MINUTE, "", 0) });
+    render(<App />);
+
+    const timerStats = document.querySelector(".timer-stats") as HTMLElement;
+    expect(timerStats.textContent).toMatch(/걸음수\s*0/);
+    expect(timerStats.textContent).toMatch(/0\.00/);
   });
 
   it("일시정지하면 시간이 멈추고 다시 이어서 걸을 수 있어요", async () => {
@@ -173,9 +199,9 @@ describe("오늘 산책 탭", () => {
     await waitFor(() => expect(stored().activeWalk?.running).toBe(true));
   });
 
-  it("걸음수를 직접 보정하면 추정치가 실제 걸음수에 맞춰져요", async () => {
+  it("걸음수를 직접 보정하면 센 걸음수가 실제 걸음수에 맞춰져요", async () => {
     const user = userEvent.setup();
-    seed({ activeWalk: runningWalk(10 * MINUTE) });
+    seed({ activeWalk: runningWalk(10 * MINUTE, "", 1100) });
     render(<App />);
 
     await user.click(screen.getByRole("button", { name: "걸음수 직접 보정" }));

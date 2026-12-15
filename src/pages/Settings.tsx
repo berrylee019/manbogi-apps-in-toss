@@ -103,8 +103,8 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
         <ul className="info-list">
           <li>거리 = 걸음수 × 보폭 (지금 {state.strideCm}cm)</li>
           <li>칼로리 = 걷기 강도(MET) × 3.5 × 체중({state.weightKg}kg) ÷ 200 × 분</li>
-          <li>실시간 산책은 평균 110보/분으로 추정하고, 필요하면 걸음수를 직접 보정할 수 있어요.</li>
-          <li>휴대폰의 걸음 센서를 읽지 않아요. 앱 안에서 계산한 추정치예요.</li>
+          <li>실시간 산책은 휴대폰의 가속도 센서로 걸음을 세고, 필요하면 걸음수를 직접 보정할 수 있어요.</li>
+          <li>화면을 켜 둔 동안에만 걸음이 세어져요. 아이폰은 처음 시작할 때 동작 센서 허용 창이 한 번 뜰 수 있어요.</li>
         </ul>
       </section>
 
@@ -126,7 +126,8 @@ export function Settings({ state, update, reset, notify, saveFailed }: SettingsP
         <ul className="info-list">
           <li>산책 기록과 설정은 이 기기 브라우저 저장소(localStorage)에만 저장돼요.</li>
           <li>서버로 보내지 않고, 앱을 지우면 기록도 함께 사라져요.</li>
-          <li>권한을 요청하지 않아요. 카메라·위치·걸음 센서를 쓰지 않아요.</li>
+          <li>동작 센서는 걸음을 세는 데만 쓰고, 센서 값은 서버로 보내지 않아요.</li>
+          <li>카메라·위치는 쓰지 않아요.</li>
         </ul>
         {saveFailed && <p className="sheet-warn">저장 공간이 부족해 기록을 저장하지 못했어요. 브라우저 저장 공간을 비워 주세요.</p>}
       </section>

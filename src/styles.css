@@ -302,6 +302,27 @@ i {
   color: var(--text-sub);
   line-height: 1.55;
 }
+.walk-tips {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px 10px 26px;
+  border-radius: 12px;
+  background: var(--surface-alt);
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-sub);
+  list-style: disc;
+}
+.walk-tips b {
+  font-weight: 700;
+  color: var(--text);
+}
+.walk-note {
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-weak);
+}
 .live-dot {
   width: 8px;
   height: 8px;

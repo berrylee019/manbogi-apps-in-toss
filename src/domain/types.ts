@@ -29,7 +29,9 @@ export interface ActiveWalk {
   /** 지금 구간 이전까지 쌓인 시간(ms) */
   accumulatedMs: number;
   running: boolean;
-  /** 걸음수 직접 보정값 (추정치에 더해요, 음수도 가능) */
+  /** 휴대폰 동작 센서(가속도)로 누적한 걸음수 */
+  sensorSteps: number;
+  /** 걸음수 직접 보정값 (센서 누적에 더해요, 음수도 가능) */
   extraSteps: number;
   /** 진행 중에 적어 둔 코스 메모 */
   course: string;

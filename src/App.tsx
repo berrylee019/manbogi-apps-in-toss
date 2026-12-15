@@ -6,6 +6,7 @@ import { Toast } from "./components/Toast";
 import { AD_GROUP_IDS, BANNER_SLOT_HEIGHT } from "./ads/adConfig";
 import { useFullScreenAd } from "./ads/useFullScreenAd";
 import { useAppStore } from "./state/store";
+import { useStepSensor } from "./lib/motionSensor";
 import { Today } from "./pages/Today";
 import { History } from "./pages/History";
 import { Badges } from "./pages/Badges";
@@ -52,6 +53,26 @@ export function App() {
 
   // 전면 광고: '산책 완료하고 저장하기'에서만, 3분 쿨다운으로 조용히 노출해요.
   const { show: showInterstitial } = useFullScreenAd({ adGroupId: AD_GROUP_IDS.interstitial });
+
+  // 걸음은 앱이 켜져 있는 동안 계속 세요. (다른 탭을 보고 있어도 걸음이 끊기지 않게 App에서 연결해요)
+  const addSensorSteps = useCallback(
+    (steps: number) => {
+      if (!Number.isFinite(steps) || steps <= 0) return;
+      update((prev) =>
+        prev.activeWalk
+          ? {
+              ...prev,
+              activeWalk: {
+                ...prev.activeWalk,
+                sensorSteps: Math.max(0, Math.round(prev.activeWalk.sensorSteps) + Math.round(steps)),
+              },
+            }
+          : prev,
+      );
+    },
+    [update],
+  );
+  const motion = useStepSensor(Boolean(state.activeWalk?.running), addSensorSteps);
 
   const notify = useCallback((message: string, undo?: () => void) => {
     setToast({ id: Date.now(), message, undo });
@@ -108,7 +129,14 @@ export function App() {
     <>
       <div className="app-shell" style={{ paddingBottom: contentPadding }}>
         {tab === "today" && (
-          <Today state={state} now={now} update={update} notify={notify} onWalkSaved={onWalkSaved} />
+          <Today
+            state={state}
+            now={now}
+            update={update}
+            notify={notify}
+            onWalkSaved={onWalkSaved}
+            motion={motion}
+          />
         )}
         {tab === "history" && <History state={state} now={now} update={update} notify={notify} />}
         {tab === "badges" && <Badges state={state} />}

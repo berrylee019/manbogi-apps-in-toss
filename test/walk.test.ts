@@ -10,6 +10,7 @@ import {
   formatClock,
   minutesFromSteps,
   minutesOf,
+  totalSteps,
 } from "../src/domain/walk";
 import type { ActiveWalk } from "../src/domain/types";
 
@@ -102,12 +103,36 @@ describe("칼로리 추정", () => {
   });
 });
 
+describe("진행 중인 산책 걸음수", () => {
+  it("센서 누적 + 직접 보정이에요", () => {
+    expect(totalSteps(1200, 0)).toBe(1200);
+    expect(totalSteps(1200, 50)).toBe(1250);
+    expect(totalSteps(1200, -200)).toBe(1000);
+  });
+
+  it("가만히 있어 센 걸음이 없으면 0이에요", () => {
+    expect(totalSteps(0, 0)).toBe(0);
+    expect(totalSteps(0, 30)).toBe(30);
+  });
+
+  it("0 아래로는 내려가지 않아요", () => {
+    expect(totalSteps(100, -500)).toBe(0);
+    expect(totalSteps(-50, 0)).toBe(0);
+  });
+
+  it("잘못된 값이 들어와도 0으로 계산해요", () => {
+    expect(totalSteps(Number.NaN, Number.NaN)).toBe(0);
+    expect(totalSteps(1200, Number.NaN)).toBe(1200);
+  });
+});
+
 describe("진행 중인 산책 시간", () => {
   const base: ActiveWalk = {
     startedAt: 1_000_000,
     segmentStartedAt: 1_000_000,
     accumulatedMs: 0,
     running: true,
+    sensorSteps: 0,
     extraSteps: 0,
     course: "",
   };
